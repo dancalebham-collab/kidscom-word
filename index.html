@@ -51,6 +51,7 @@ footer{margin-top:32px;text-align:center}
   <div class="note stack"><h2 id="q"></h2>
     <textarea id="memo" aria-labelledby="q" placeholder="한 줄로 적어 보세요"></textarea>
     <small id="st" aria-live="polite">적은 내용은 이 휴대폰에만 저장돼요.</small></div>
+  <button class="btn" id="again">다시 뽑기</button>
 </section>
 <footer><small>성경전서 개역개정판 © 대한성서공회</small></footer>
 </main>
@@ -60,26 +61,25 @@ const $=i=>document.getElementById(i),mem={};
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return mem[k]||null}},set=(k,v)=>{mem[k]=v;try{localStorage.setItem(k,v);return true}catch(e){return false}};
 const KEY='kidscom-word-'+YEAR,find=id=>VERSES.find(v=>v.id===id);
 document.querySelectorAll('.yr').forEach(e=>e.textContent=YEAR);
-const asked=find(new URLSearchParams(location.search).get('w')),saved=find(get(KEY)),v=asked||saved;
+const asked=find(new URLSearchParams(location.search).get('w')),saved=find(get(KEY));
+let v=null;
 // 봉투 번호 순서대로 들어 있는 말씀 (번호가 다르면 말씀도 겹치지 않는다)
 const DECK=['24','08','09','20','07','21','17','23','02','14','12','05','22','10','16','18','19','06','13','11','01','03','15','04','29','47','28','48','25','31','34','38','39','37','30','43','26','49','41','46','44','42','27','35','50','32','45','36','33','40'];
-const n=new URLSearchParams(location.search).get('n');
 let file=null;
 function show(){
   $('intro').hidden=true;$('word').hidden=false;$('word').classList.add('rise');scrollTo(0,0);
   if(!get(KEY))set(KEY,v.id);
-  const other=get(KEY)!==v.id;$('keep').hidden=$('mine').hidden=!other;$('mine').href='?w='+get(KEY);
+  const other=get(KEY)!==v.id;$('keep').hidden=$('mine').hidden=!other;$('mine').href='./';
+  // 주소를 복사해 공유해도 내 말씀이 아니라 봉투 고르기 화면이 열리게 한다
+  if(!other)history.replaceState(null,'','./');
 }
-if(!v){
-  $('empty').hidden=false;
-  DECK.forEach((id,i)=>{const b=document.createElement('button');b.className='pick';b.textContent=i+1;b.setAttribute('aria-label',(i+1)+'번 봉투');b.onclick=()=>location.href='?w='+id+'&n='+(i+1);$('grid').append(b)});
-}
-else{
-  if(n&&DECK[n-1]===v.id){$('no').textContent=n+'번 봉투예요. ';$('tell').hidden=false;$('tell').textContent='단톡방에 “'+n+'번 뽑았어요”라고 남겨 주세요.'}
+function start(verse,n){
+  v=verse;$('empty').hidden=true;scrollTo(0,0);
+  if(n){$('no').textContent=n+'번 봉투예요. ';$('tell').hidden=false;$('tell').textContent='단톡방에 “'+n+'번 뽑았어요”라고 남겨 주세요.'}
   const src='img/'+v.id+'.jpg',name='my-word-'+YEAR+'-'+v.id+'.jpg';
   $('art').src=src;$('art').alt=v.ref+' '+v.text;$('q').textContent=v.q;
   fetch(src).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>file=new File([b],name,{type:'image/jpeg'})).catch(()=>{});
-  if(saved)show();else $('intro').hidden=false;
+  if(get(KEY))show();else $('intro').hidden=false;
   $('envb').onclick=()=>{$('intro').classList.add('open');setTimeout(show,matchMedia('(prefers-reduced-motion:reduce)').matches?0:1000)};
   $('save').onclick=async()=>{
     // 휴대폰은 공유 창의 '이미지 저장'이 사진첩으로 바로 들어간다
@@ -92,4 +92,16 @@ else{
   const mk=KEY+'-memo-'+v.id;$('memo').value=get(mk)||'';
   $('memo').oninput=()=>{$('st').textContent=set(mk,$('memo').value)?'저장됐어요. 적은 내용은 이 휴대폰에만 남아요.':'이 브라우저에서는 저장할 수 없어요.'};
 }
+// 예전 주소(?w=..&n=..)를 공유받은 사람은 자기 봉투를 직접 고르게 한다
+const first=(new URLSearchParams(location.search).has('n')?null:asked)||saved;
+if(first)start(first);
+else{
+  $('empty').hidden=false;
+  DECK.forEach((id,i)=>{const b=document.createElement('button');b.className='pick';b.textContent=i+1;b.setAttribute('aria-label',(i+1)+'번 봉투');b.onclick=()=>start(find(id),i+1);$('grid').append(b)});
+}
+$('again').onclick=()=>{
+  if(!confirm('지금 말씀 대신 새로 뽑을까요?\n간직하고 싶은 그림이면 먼저 저장해 주세요.'))return;
+  try{localStorage.removeItem(KEY)}catch(e){}
+  location.href='./';
+};
 </script></body></html>
